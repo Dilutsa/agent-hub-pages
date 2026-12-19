@@ -1,0 +1,97 @@
+@import '@xyflow/react/dist/style.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 兼容移动端底部安全区 */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* React Flow 暗色/亮色微调 */
+.react-flow__attribution {
+  display: none !important;
+}
+
+.react-flow__controls {
+  border-radius: 0.75rem;
+  overflow: hidden;
+  border: 1px solid rgb(226 232 240);
+  box-shadow: 0 2px 8px rgb(15 23 42 / 0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+  .react-flow__controls {
+    border-color: rgb(51 65 85);
+    background: rgb(15 23 42);
+  }
+  .react-flow__controls-button {
+    background: rgb(15 23 42);
+    border-bottom-color: rgb(51 65 85);
+    fill: rgb(203 213 225);
+  }
+}
+
+/* 成品报告 Markdown 排版 */
+.hub-prose h1 {
+  @apply text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 mt-2 mb-3 pb-2 border-b border-slate-200 dark:border-slate-800;
+}
+.hub-prose h2 {
+  @apply text-base font-semibold text-slate-900 dark:text-slate-100 mt-5 mb-2;
+}
+.hub-prose h3 {
+  @apply text-sm font-semibold text-slate-800 dark:text-slate-200 mt-4 mb-1.5;
+}
+.hub-prose p {
+  @apply text-sm leading-relaxed text-slate-700 dark:text-slate-300 mb-3;
+}
+.hub-prose ul {
+  @apply list-disc pl-5 text-sm leading-relaxed text-slate-700 dark:text-slate-300 mb-3 space-y-1;
+}
+.hub-prose ol {
+  @apply list-decimal pl-5 text-sm leading-relaxed text-slate-700 dark:text-slate-300 mb-3 space-y-1;
+}
+.hub-prose code {
+  @apply font-mono text-xs bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-300 px-1.5 py-0.5 rounded;
+}
+.hub-prose pre {
+  @apply bg-slate-900 text-slate-100 rounded-xl p-3.5 overflow-x-auto text-xs leading-relaxed mb-3;
+}
+.hub-prose pre code {
+  @apply bg-transparent text-inherit p-0;
+}
+.hub-prose a {
+  @apply text-sky-600 dark:text-sky-400 underline underline-offset-2 hover:text-sky-500;
+}
+.hub-prose blockquote {
+  @apply border-l-2 border-sky-500 pl-3 italic text-slate-600 dark:text-slate-400 my-3 text-sm;
+}
+.hub-prose hr {
+  @apply my-5 border-slate-200 dark:border-slate-800;
+}
+.hub-prose table {
+  @apply w-full text-xs border-collapse mb-4;
+}
+.hub-prose th,
+.hub-prose td {
+  @apply border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-left;
+}
+.hub-prose th {
+  @apply bg-slate-100 dark:bg-slate-800 font-medium;
+}
