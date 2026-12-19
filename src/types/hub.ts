@@ -23,7 +23,8 @@ export type NodeStatus =
 
 export type QuotaHealth = 'green' | 'yellow' | 'red' | 'cooldown';
 export type ManualQuotaOverride = 'green' | 'yellow' | 'red' | null;
-export type AgentStatus = 'probation' | 'active' | 'paused';
+export type AgentStatus = 'unverified' | 'probation' | 'active' | 'paused';
+export type PresenceStatus = 'never_seen' | 'online' | 'suspected_offline' | 'offline';
 export type PriorityLevel = 'P0' | 'P1' | 'P2';
 export type SizeTier = 'S' | 'M' | 'L';
 
@@ -58,6 +59,13 @@ export interface QuotaLedgerEntry {
   } | null;
   last_reset_at: string;
   next_reset_at: string;
+  presence?: PresenceStatus;
+  activated_at?: string | null;
+  last_seen_at?: string | null;
+  last_ping_sent_at?: string | null;
+  ping_deadline_at?: string | null;
+  ping_requested_at?: string | null;
+  heartbeat_issue?: number | null;
 }
 
 export interface AgentRecord {
@@ -67,6 +75,8 @@ export interface AgentRecord {
   connector_type: 'native_connector' | 'github_mcp';
   delivery_mode: 'comment_only' | 'pr_capable';
   status: AgentStatus;
+  require_onboarding_benchmark?: boolean;
+  idle_ping_hours?: number;
   roles: string[];
   failover_to: string[];
   cron_interval_min: number;
@@ -82,8 +92,34 @@ export interface AgentRecord {
     first_pass: number;
   };
   ratings: AgentRatings;
+  presence?: PresenceStatus;
+  activated_at?: string | null;
+  last_seen_at?: string | null;
+  ping_deadline_at?: string | null;
+  heartbeat_issue?: number | null;
   quota?: QuotaLedgerEntry;
   pending_count?: number;
+}
+
+export interface AgentPreset {
+  preset_id: string;
+  label: string;
+  description: string;
+  suggested_id_prefix: string;
+  default_display_name: string;
+  platform: string;
+  connector_type: 'native_connector' | 'github_mcp';
+  delivery_mode: 'comment_only' | 'pr_capable';
+  roles: string[];
+  ecosystems: string[];
+  cron_interval_min: number;
+  quota_policy: {
+    type: string;
+    budget_points: number;
+    reset_rule: 'daily_00' | 'weekly_mon_00' | 'monthly_01';
+  };
+  idle_ping_hours: number;
+  ratings: AgentRatings;
 }
 
 export interface ProjectSummary {
@@ -145,17 +181,18 @@ export interface RunSnapshot {
 }
 
 export interface RoutingConfig {
-  primary_orchestrator: string;
+  primary_orchestrator: string | null;
   backup_orchestrators: string[];
-  default_qa: string;
-  default_synthesizer: string;
-  default_memory_curator: string;
+  default_qa: string | null;
+  default_synthesizer: string | null;
+  default_memory_curator: string | null;
 }
 
 export interface DashboardSnapshot {
   schema_version: number;
   generated_at: string;
   routing?: RoutingConfig;
+  presets?: AgentPreset[];
   summary: {
     total_runs: number;
     running: number;
@@ -187,12 +224,16 @@ export interface NewAgentPayload {
   platform: string;
   connector_type: 'native_connector' | 'github_mcp';
   delivery_mode: 'comment_only' | 'pr_capable';
+  require_onboarding_benchmark: boolean;
+  idle_ping_hours: number;
   roles: string[];
   ecosystems: string[];
   failover_to: string[];
   cron_interval_min: number;
   budget_points: number;
+  quota_type?: string;
   reset_rule: 'daily_00' | 'weekly_mon_00' | 'monthly_01';
+  ratings?: AgentRatings;
 }
 
 export interface ReleaseAssetItem {

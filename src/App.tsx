@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type {
+  AgentPreset,
   CreateMissionPayload,
   DashboardSnapshot,
   HubConfig,
@@ -18,6 +19,7 @@ import type {
   RoutingConfig,
   RunSnapshot,
 } from './types/hub';
+import { DEFAULT_AGENT_PRESETS } from './lib/agent-presets';
 import { clearHubConfig, loadHubConfig, saveHubConfig } from './lib/storage';
 import { HubGitHubClient } from './lib/github-client';
 import { MOCK_DELIVERIES, MOCK_MEMORIES, MOCK_RELEASES, MOCK_SNAPSHOT } from './lib/mock-data';
@@ -56,6 +58,7 @@ export const App: React.FC = () => {
   const [route, setRoute] = useState<RouteState>(() => parseHashRoute());
 
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>(MOCK_SNAPSHOT);
+  const [presets, setPresets] = useState<AgentPreset[]>(MOCK_SNAPSHOT.presets ?? DEFAULT_AGENT_PRESETS);
   const [demoMemories, setDemoMemories] = useState<Record<string, string>>(MOCK_MEMORIES);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -84,6 +87,9 @@ export const App: React.FC = () => {
       try {
         const { snapshot: next } = await client.fetchDashboardSnapshot(force);
         setSnapshot(next);
+        if (Array.isArray(next.presets) && next.presets.length > 0) {
+          setPresets(next.presets);
+        }
         setLastSyncedAt(new Date().toISOString());
         return next.generated_at;
       } catch (err) {
@@ -99,8 +105,13 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (config && !demoMode) {
       refreshSnapshot(true);
+      if (client) {
+        void client.fetchAgentPresets().then((list) => {
+          if (list.length > 0) setPresets(list);
+        });
+      }
     }
-  }, [config, demoMode, refreshSnapshot]);
+  }, [config, client, demoMode, refreshSnapshot]);
 
   const handleSaveConfig = (next: HubConfig) => {
     saveHubConfig(next);
@@ -251,51 +262,113 @@ export const App: React.FC = () => {
     }, 12000);
   };
 
-  const handleRegisterAgent = async (payload: NewAgentPayload) => {
+  const handleRequestPing = async (agentId: string) => {
+    const now = new Date().toISOString();
     if (demoMode || !client) {
       setSnapshot((prev) => ({
         ...prev,
-        agents: [
-          ...prev.agents,
-          {
-            id: payload.id,
-            display_name: payload.display_name,
-            platform: payload.platform,
-            connector_type: payload.connector_type,
-            delivery_mode: payload.delivery_mode,
-            status: 'probation',
-            roles: payload.roles,
-            failover_to: payload.failover_to,
-            cron_interval_min: payload.cron_interval_min,
-            cron_offset_min: 0,
-            quota_policy: {
-              type: 'daily_credit',
-              budget_points: payload.budget_points,
-              reset_rule: payload.reset_rule,
-            },
-            ecosystems: payload.ecosystems,
-            probation_stats: { completed: 0, first_pass: 0 },
-            ratings: { schema_score: 70, reasoning_score: 70, coding_score: 70, ecosystem_score: 70, reliability_score: 70 },
-            pending_count: 5,
-            quota: {
-              used_points: 0,
-              budget_points: payload.budget_points,
-              health: 'green',
-              effective_health: 'green',
-              manual_override: null,
-              cooldown_until: null,
-              consecutive_timeouts: 0,
-              last_self_report: null,
-              last_reset_at: new Date().toISOString(),
-              next_reset_at: new Date().toISOString(),
-            },
-          },
-        ],
+        agents: prev.agents.map((a) =>
+          a.id === agentId
+            ? {
+                ...a,
+                presence: 'online',
+                last_seen_at: now,
+                ping_deadline_at: null,
+                quota: a.quota
+                  ? { ...a.quota, presence: 'online', last_seen_at: now, ping_deadline_at: null, ping_requested_at: null }
+                  : a.quota,
+              }
+            : a,
+        ),
+      }));
+      return;
+    }
+    await client.requestAgentPing(agentId);
+    setSnapshot((prev) => ({
+      ...prev,
+      agents: prev.agents.map((a) =>
+        a.id === agentId && a.quota
+          ? { ...a, quota: { ...a.quota, ping_requested_at: now } }
+          : a,
+      ),
+    }));
+    window.setTimeout(() => {
+      void refreshSnapshot(true);
+    }, 12000);
+  };
+
+  const handleRegisterAgent = async (payload: NewAgentPayload) => {
+    const now = new Date().toISOString();
+    const optimisticAgent = {
+      id: payload.id,
+      display_name: payload.display_name,
+      platform: payload.platform,
+      connector_type: payload.connector_type,
+      delivery_mode: payload.delivery_mode,
+      status: 'unverified' as const,
+      require_onboarding_benchmark: payload.require_onboarding_benchmark,
+      idle_ping_hours: payload.idle_ping_hours,
+      roles: payload.roles,
+      failover_to: payload.failover_to,
+      cron_interval_min: payload.cron_interval_min,
+      cron_offset_min: 0,
+      quota_policy: {
+        type: payload.quota_type || 'daily_credit',
+        budget_points: payload.budget_points,
+        reset_rule: payload.reset_rule,
+      },
+      ecosystems: payload.ecosystems,
+      probation_stats: { completed: 0, first_pass: 0 },
+      ratings: payload.ratings ?? {
+        schema_score: 75,
+        reasoning_score: 75,
+        coding_score: 75,
+        ecosystem_score: 75,
+        reliability_score: 75,
+      },
+      presence: 'never_seen' as const,
+      activated_at: null,
+      last_seen_at: null,
+      ping_deadline_at: null,
+      heartbeat_issue: null,
+      pending_count: 1,
+      quota: {
+        used_points: 0,
+        budget_points: payload.budget_points,
+        health: 'green' as const,
+        effective_health: 'green' as const,
+        manual_override: null,
+        cooldown_until: null,
+        consecutive_timeouts: 0,
+        last_self_report: null,
+        last_reset_at: now,
+        next_reset_at: now,
+        presence: 'never_seen' as const,
+        activated_at: null,
+        last_seen_at: null,
+        last_ping_sent_at: null,
+        ping_deadline_at: null,
+        ping_requested_at: null,
+        heartbeat_issue: null,
+      },
+    };
+    if (demoMode || !client) {
+      setSnapshot((prev) => ({
+        ...prev,
+        agents: [...prev.agents, optimisticAgent],
       }));
       return;
     }
     await client.registerNewAgent(payload);
-    await refreshSnapshot(true);
+    setSnapshot((prev) => ({
+      ...prev,
+      agents: prev.agents.some((a) => a.id === payload.id)
+        ? prev.agents
+        : [...prev.agents, optimisticAgent],
+    }));
+    window.setTimeout(() => {
+      void refreshSnapshot(true);
+    }, 12000);
   };
 
   const handleLoadMemory = useCallback(
@@ -482,7 +555,7 @@ export const App: React.FC = () => {
           {route.page === 'new' && (
             <NewMissionPage
               projects={snapshot.projects}
-              primaryOrchestrator={snapshot.routing?.primary_orchestrator ?? 'gemini-1'}
+              primaryOrchestrator={snapshot.routing?.primary_orchestrator ?? null}
               onSubmit={handleCreateMission}
               onCreated={(runId) => navigateHash(`/run/${encodeURIComponent(runId)}`)}
             />
@@ -540,9 +613,12 @@ export const App: React.FC = () => {
             <FleetQuotaPage
               agents={snapshot.agents}
               routing={snapshot.routing}
+              presets={presets}
+              repoFullName={config ? `${config.owner}/${config.coreRepo}` : 'demo-owner/agent-hub-core'}
               onOverrideQuota={handleOverrideQuota}
               onRegisterAgent={handleRegisterAgent}
               onUpdateRouting={handleUpdateRouting}
+              onRequestPing={handleRequestPing}
             />
           )}
         </main>

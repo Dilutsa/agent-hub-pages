@@ -1,4 +1,5 @@
 import type { DashboardSnapshot, ReleaseAssetItem } from '../types/hub';
+import { DEFAULT_AGENT_PRESETS } from './agent-presets';
 
 export const MOCK_SNAPSHOT: DashboardSnapshot = {
   schema_version: 1,
@@ -10,6 +11,7 @@ export const MOCK_SNAPSHOT: DashboardSnapshot = {
     default_synthesizer: 'gemini-2',
     default_memory_curator: 'today-1',
   },
+  presets: DEFAULT_AGENT_PRESETS,
   summary: {
     total_runs: 3,
     running: 1,
@@ -289,6 +291,9 @@ export const MOCK_SNAPSHOT: DashboardSnapshot = {
       probation_stats: { completed: 10, first_pass: 10 },
       ratings: { schema_score: 92, reasoning_score: 94, coding_score: 78, ecosystem_score: 80, reliability_score: 90 },
       pending_count: 0,
+      presence: 'online',
+      activated_at: '2026-12-19T08:00:00Z',
+      last_seen_at: '2026-12-20T09:20:00Z',
       quota: {
         used_points: 24, budget_points: 120, health: 'green', effective_health: 'green',
         manual_override: null, cooldown_until: null, consecutive_timeouts: 0,
@@ -312,6 +317,9 @@ export const MOCK_SNAPSHOT: DashboardSnapshot = {
       probation_stats: { completed: 10, first_pass: 10 },
       ratings: { schema_score: 92, reasoning_score: 93, coding_score: 78, ecosystem_score: 80, reliability_score: 90 },
       pending_count: 1,
+      presence: 'online',
+      activated_at: '2026-12-19T08:05:00Z',
+      last_seen_at: '2026-12-20T09:25:00Z',
       quota: {
         used_points: 38, budget_points: 120, health: 'green', effective_health: 'green',
         manual_override: null, cooldown_until: null, consecutive_timeouts: 0,
@@ -335,6 +343,9 @@ export const MOCK_SNAPSHOT: DashboardSnapshot = {
       probation_stats: { completed: 10, first_pass: 9 },
       ratings: { schema_score: 86, reasoning_score: 84, coding_score: 85, ecosystem_score: 90, reliability_score: 88 },
       pending_count: 0,
+      presence: 'online',
+      activated_at: '2026-12-19T08:10:00Z',
+      last_seen_at: '2026-12-20T09:15:00Z',
       quota: {
         used_points: 42, budget_points: 150, health: 'green', effective_health: 'green',
         manual_override: null, cooldown_until: null, consecutive_timeouts: 0,
@@ -358,6 +369,9 @@ export const MOCK_SNAPSHOT: DashboardSnapshot = {
       probation_stats: { completed: 10, first_pass: 9 },
       ratings: { schema_score: 86, reasoning_score: 84, coding_score: 85, ecosystem_score: 90, reliability_score: 88 },
       pending_count: 1,
+      presence: 'online',
+      activated_at: '2026-12-19T08:15:00Z',
+      last_seen_at: '2026-12-20T09:28:00Z',
       quota: {
         used_points: 18, budget_points: 150, health: 'green', effective_health: 'green',
         manual_override: null, cooldown_until: null, consecutive_timeouts: 0,
@@ -381,6 +395,9 @@ export const MOCK_SNAPSHOT: DashboardSnapshot = {
       probation_stats: { completed: 10, first_pass: 10 },
       ratings: { schema_score: 90, reasoning_score: 96, coding_score: 96, ecosystem_score: 92, reliability_score: 82 },
       pending_count: 0,
+      presence: 'online',
+      activated_at: '2026-12-19T07:50:00Z',
+      last_seen_at: '2026-12-20T09:22:00Z',
       quota: {
         used_points: 31, budget_points: 40, health: 'yellow', effective_health: 'yellow',
         manual_override: null, cooldown_until: null, consecutive_timeouts: 0,
@@ -404,6 +421,9 @@ export const MOCK_SNAPSHOT: DashboardSnapshot = {
       probation_stats: { completed: 10, first_pass: 10 },
       ratings: { schema_score: 90, reasoning_score: 95, coding_score: 95, ecosystem_score: 92, reliability_score: 82 },
       pending_count: 0,
+      presence: 'online',
+      activated_at: '2026-12-19T07:55:00Z',
+      last_seen_at: '2026-12-20T09:18:00Z',
       quota: {
         used_points: 12, budget_points: 40, health: 'green', effective_health: 'green',
         manual_override: null, cooldown_until: null, consecutive_timeouts: 0,
@@ -427,6 +447,9 @@ export const MOCK_SNAPSHOT: DashboardSnapshot = {
       probation_stats: { completed: 10, first_pass: 9 },
       ratings: { schema_score: 85, reasoning_score: 82, coding_score: 70, ecosystem_score: 98, reliability_score: 86 },
       pending_count: 0,
+      presence: 'online',
+      activated_at: '2026-12-19T08:20:00Z',
+      last_seen_at: '2026-12-20T09:10:00Z',
       quota: {
         used_points: 15, budget_points: 60, health: 'green', effective_health: 'green',
         manual_override: null, cooldown_until: null, consecutive_timeouts: 0,
@@ -450,6 +473,9 @@ export const MOCK_SNAPSHOT: DashboardSnapshot = {
       probation_stats: { completed: 10, first_pass: 10 },
       ratings: { schema_score: 88, reasoning_score: 86, coding_score: 68, ecosystem_score: 92, reliability_score: 90 },
       pending_count: 0,
+      presence: 'online',
+      activated_at: '2026-12-19T08:30:00Z',
+      last_seen_at: '2026-12-20T08:30:00Z',
       quota: {
         used_points: 8, budget_points: 30, health: 'green', effective_health: 'green',
         manual_override: null, cooldown_until: null, consecutive_timeouts: 0,
@@ -473,6 +499,9 @@ export const MOCK_SNAPSHOT: DashboardSnapshot = {
       probation_stats: { completed: 6, first_pass: 5 },
       ratings: { schema_score: 82, reasoning_score: 84, coding_score: 72, ecosystem_score: 95, reliability_score: 76 },
       pending_count: 0,
+      presence: 'suspected_offline',
+      activated_at: '2026-12-19T08:40:00Z',
+      last_seen_at: '2026-12-19T19:00:00Z',
       quota: {
         used_points: 15, budget_points: 16, health: 'red', effective_health: 'cooldown',
         manual_override: null, cooldown_until: '2026-12-20T12:00:00Z', consecutive_timeouts: 1,

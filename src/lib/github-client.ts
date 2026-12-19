@@ -1,4 +1,5 @@
 import type {
+  AgentPreset,
   AgentRecord,
   CreateMissionPayload,
   DashboardSnapshot,
@@ -10,6 +11,7 @@ import type {
   RoutingConfig,
   TextFileResult,
 } from '../types/hub';
+import { DEFAULT_AGENT_PRESETS } from './agent-presets';
 import { base64ToUtf8, utf8ToBase64 } from './base64';
 
 interface ContentsApiResponse {
@@ -301,45 +303,101 @@ export class HubGitHubClient {
   }
 
   /**
-   * 7. 零代码接入新 Agent（追加 status: probation，带 [pwa-action] 自动触发 04 摸底发卷）
+   * 7. 零代码接入新 Agent（默认 status: unverified，带 [pwa-action] 触发 04 下发 activate 握手单）
    */
   async registerNewAgent(agentConfig: NewAgentPayload): Promise<void> {
     await this.putFileWithRetry('registry/agents-registry.json', (raw) => {
       const registry = raw
-        ? (JSON.parse(raw) as { schema_version: number; agents: AgentRecord[] })
+        ? (JSON.parse(raw) as { schema_version: number; routing?: RoutingConfig; agents: AgentRecord[] })
         : { schema_version: 1, agents: [] };
-      if (registry.agents.some((a) => a.id === agentConfig.id)) {
-        throw new Error(`Agent ID「${agentConfig.id}」已存在，请换一个唯一标识。`);
+      const cleanId = agentConfig.id.trim().toLowerCase();
+      if (registry.agents.some((a) => a.id === cleanId)) {
+        throw new Error(`Agent ID「${cleanId}」已存在，请换一个唯一标识。`);
       }
       registry.agents.push({
-        id: agentConfig.id.trim(),
+        id: cleanId,
         display_name: agentConfig.display_name.trim(),
         platform: agentConfig.platform.trim(),
         connector_type: agentConfig.connector_type,
         delivery_mode: agentConfig.delivery_mode,
-        status: 'probation',
+        status: 'unverified',
+        require_onboarding_benchmark: Boolean(agentConfig.require_onboarding_benchmark),
+        idle_ping_hours: Math.max(1, Number(agentConfig.idle_ping_hours) || 24),
         roles: agentConfig.roles.length > 0 ? agentConfig.roles : ['worker'],
-        failover_to: agentConfig.failover_to.length > 0 ? agentConfig.failover_to : ['muse-2'],
+        failover_to: agentConfig.failover_to ?? [],
         cron_interval_min: Number(agentConfig.cron_interval_min) || 30,
         cron_offset_min: 0,
         quota_policy: {
-          type: 'daily_credit',
+          type: agentConfig.quota_type || 'daily_credit',
           budget_points: Number(agentConfig.budget_points) || 30,
           reset_rule: agentConfig.reset_rule,
         },
         ecosystems: agentConfig.ecosystems.length > 0 ? agentConfig.ecosystems : ['general'],
         probation_stats: { completed: 0, first_pass: 0 },
-        ratings: {
-          schema_score: 70,
-          reasoning_score: 70,
-          coding_score: 70,
-          ecosystem_score: 70,
-          reliability_score: 70,
+        ratings: agentConfig.ratings ?? {
+          schema_score: 75,
+          reasoning_score: 75,
+          coding_score: 75,
+          ecosystem_score: 75,
+          reliability_score: 75,
         },
       });
       return {
         nextContent: `${JSON.stringify(registry, null, 2)}\n`,
-        message: `feat(registry): 接入试用期 Agent ${agentConfig.id} [pwa-action]`,
+        message: `feat(registry): 接入待激活 Agent ${cleanId} [pwa-action]`,
+      };
+    });
+  }
+
+  /**
+   * 7.5 拉取纯预设模板库（失败或 404 时回退前端内置常量）
+   */
+  async fetchAgentPresets(): Promise<AgentPreset[]> {
+    try {
+      const file = await this.readTextFile('registry/agent-presets.json');
+      const parsed = JSON.parse(file.content) as { presets?: AgentPreset[] };
+      if (Array.isArray(parsed?.presets) && parsed.presets.length > 0) {
+        return parsed.presets;
+      }
+      return DEFAULT_AGENT_PRESETS;
+    } catch {
+      return DEFAULT_AGENT_PRESETS;
+    }
+  }
+
+  /**
+   * 7.6 发起手动测活 Ping（写入 ping_requested_at，由 push 守门哨兵投递极简探针）
+   */
+  async requestAgentPing(agentId: string): Promise<void> {
+    await this.putFileWithRetry('.orchestrator/quota-ledger.json', (raw) => {
+      const ledger = raw
+        ? (JSON.parse(raw) as { schema_version: number; updated_at: string; entries: Record<string, QuotaLedgerEntry> })
+        : { schema_version: 1, updated_at: new Date().toISOString(), entries: {} };
+      const now = new Date().toISOString();
+      const entry = ledger.entries[agentId] ?? {
+        used_points: 0,
+        budget_points: 100,
+        health: 'green',
+        manual_override: null,
+        cooldown_until: null,
+        consecutive_timeouts: 0,
+        last_self_report: null,
+        last_reset_at: now,
+        next_reset_at: now,
+        presence: 'never_seen',
+        activated_at: null,
+        last_seen_at: null,
+        last_ping_sent_at: null,
+        ping_deadline_at: null,
+        ping_requested_at: null,
+        heartbeat_issue: null,
+      };
+      entry.ping_requested_at = now;
+      ledger.entries[agentId] = entry;
+      ledger.updated_at = now;
+      return {
+        nextContent: `${JSON.stringify(ledger, null, 2)}\n`,
+        message: `chore(ops): 请求测活探针 ${agentId} [pwa-action]`,
       };
     });
   }
@@ -374,7 +432,7 @@ export class HubGitHubClient {
       };
       return {
         nextContent: `${JSON.stringify(registry, null, 2)}\n`,
-        message: `chore(routing): 切换核心中枢为 ${routing.primary_orchestrator} [pwa-action]`,
+        message: `chore(routing): 切换核心中枢为 ${routing.primary_orchestrator ?? 'none'} [pwa-action]`,
       };
     });
   }
