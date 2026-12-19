@@ -48,5 +48,13 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-flow': ['@xyflow/react', '@dagrejs/dagre'],
+          'vendor-md': ['marked', 'dompurify'],
+        },
+      },
+    },
   },
 });

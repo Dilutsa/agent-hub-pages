@@ -54,6 +54,7 @@ export const RunDetailPage: React.FC<RunDetailPageProps> = ({
 
   const [toast, setToast] = useState<string | null>(null);
   const [cmdBusy, setCmdBusy] = useState(false);
+  const [isPolling, setIsPolling] = useState(false);
 
   const [deliveryMd, setDeliveryMd] = useState<string>('');
   const [deliveryLoading, setDeliveryLoading] = useState(false);
@@ -100,6 +101,7 @@ export const RunDetailPage: React.FC<RunDetailPageProps> = ({
   const clearPolls = () => {
     pollTimers.current.forEach((id) => window.clearTimeout(id));
     pollTimers.current = [];
+    setIsPolling(false);
   };
 
   /**
@@ -112,6 +114,7 @@ export const RunDetailPage: React.FC<RunDetailPageProps> = ({
     try {
       await onSendCommand(run.epic_issue, cmd);
       setToast(`「${label}」指令已送达，GitHub Actions 约 10~15 秒完成处理，正在自动刷新...`);
+      setIsPolling(true);
       const delays = [5000, 12000, 22000];
       delays.forEach((ms, idx) => {
         const timerId = window.setTimeout(async () => {
@@ -120,12 +123,14 @@ export const RunDetailPage: React.FC<RunDetailPageProps> = ({
             clearPolls();
             setToast(`状态已同步更新（${new Date(nextStamp).toLocaleTimeString('zh-CN')}）。`);
           } else if (idx === delays.length - 1) {
+            clearPolls();
             setToast('已完成 3 次自动刷新，若 Actions 仍在排队，可稍后手动点右上角刷新。');
           }
         }, ms);
         pollTimers.current.push(timerId);
       });
     } catch (err) {
+      setIsPolling(false);
       setToast(err instanceof Error ? err.message : '指令发送失败，请重试。');
     } finally {
       setCmdBusy(false);
@@ -240,7 +245,7 @@ export const RunDetailPage: React.FC<RunDetailPageProps> = ({
       {toast && (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/90 dark:bg-sky-950/60 px-3.5 py-2.5 text-xs text-sky-800 dark:text-sky-200">
           <span className="flex items-center gap-2">
-            <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${pollTimers.current.length > 0 ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isPolling ? 'animate-spin' : ''}`} />
             {toast}
           </span>
           <button type="button" onClick={() => setToast(null)} className="text-sky-600 hover:text-sky-800">

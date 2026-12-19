@@ -63,7 +63,7 @@ export const SetupModal: React.FC<SetupModalProps> = ({ initialConfig, onSave, o
               连接你的 Agent Hub 控制仓
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              零后端架构：凭据仅加密保存在当前设备浏览器本地
+              零后端架构：凭据仅保存在当前设备浏览器本地（不上传任何第三方服务器）
             </p>
           </div>
         </div>

@@ -59,6 +59,7 @@ export const App: React.FC = () => {
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string>(MOCK_SNAPSHOT.generated_at);
+  const [missingRunPolling, setMissingRunPolling] = useState(false);
 
   const client = useMemo(() => (config ? new HubGitHubClient(config) : null), [config]);
 
@@ -328,6 +329,34 @@ export const App: React.FC = () => {
     [client, demoMode],
   );
 
+  const currentRun =
+    route.page === 'run'
+      ? snapshot.runs.find((r) => r.run_id === route.runId) ?? null
+      : null;
+
+  useEffect(() => {
+    if (route.page !== 'run' || currentRun || demoMode || !client) {
+      setMissingRunPolling(false);
+      return;
+    }
+    let cancelled = false;
+    setMissingRunPolling(true);
+    const delays = [5000, 12000, 22000];
+    const timers = delays.map((ms, idx) =>
+      window.setTimeout(async () => {
+        if (cancelled) return;
+        await refreshSnapshot(true);
+        if (!cancelled && idx === delays.length - 1) {
+          setMissingRunPolling(false);
+        }
+      }, ms),
+    );
+    return () => {
+      cancelled = true;
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [route, currentRun, demoMode, client, refreshSnapshot]);
+
   if (!config && !demoMode) {
     return (
       <SetupModal
@@ -349,10 +378,6 @@ export const App: React.FC = () => {
   ];
 
   const activeNav = route.page === 'run' ? 'overview' : route.page;
-  const currentRun =
-    route.page === 'run'
-      ? snapshot.runs.find((r) => r.run_id === route.runId) ?? null
-      : null;
 
   return (
     <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
@@ -415,7 +440,7 @@ export const App: React.FC = () => {
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 shrink-0"
+            className="lg:hidden inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 shrink-0"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">退出 / 清除本地凭据</span>
@@ -463,7 +488,11 @@ export const App: React.FC = () => {
               />
             ) : (
               <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center text-sm text-slate-500 space-y-3">
-                <p>未在当前快照中找到批次 <code className="font-mono">{route.runId}</code>（若刚提交，请等待 10~15 秒后刷新）。</p>
+                <p>
+                  {missingRunPolling
+                    ? `正在等待中枢接单落盘（批次 ${route.runId}），自动刷新中…`
+                    : `未在当前快照中找到批次 ${route.runId}（若刚提交，请等待 10~15 秒后刷新）。`}
+                </p>
                 <div className="flex items-center justify-center gap-2">
                   <button
                     type="button"

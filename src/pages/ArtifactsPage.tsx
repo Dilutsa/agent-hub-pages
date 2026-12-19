@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Check, ExternalLink, FileText, Globe, Save } from 'lucide-react';
+import { AlertCircle, BookOpen, Check, ExternalLink, FileText, Globe, Save } from 'lucide-react';
 import type { DashboardSnapshot } from '../types/hub';
 import { RunStatusBadge } from '../components/StatusBadge';
 
@@ -22,7 +22,16 @@ export const ArtifactsPage: React.FC<ArtifactsPageProps> = ({
   const [memoryContent, setMemoryContent] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (
+      snapshot.projects.length > 0 &&
+      !snapshot.projects.some((p) => p.slug === selectedSlug)
+    ) {
+      setSelectedSlug(snapshot.projects[0].slug);
+    }
+  }, [snapshot.projects, selectedSlug]);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,9 +62,9 @@ export const ArtifactsPage: React.FC<ArtifactsPageProps> = ({
     setNotice(null);
     try {
       await onSaveMemory(selectedSlug, memoryContent);
-      setNotice('已保存 PROJECT_MEMORY.md（携带 [pwa-action] 安全标记）。');
+      setNotice({ type: 'success', text: '已保存 PROJECT_MEMORY.md（携带 [pwa-action] 安全标记）。' });
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : '保存失败，请重试。');
+      setNotice({ type: 'error', text: err instanceof Error ? err.message : '保存失败，请重试。' });
     } finally {
       setSaving(false);
     }
@@ -123,11 +132,21 @@ export const ArtifactsPage: React.FC<ArtifactsPageProps> = ({
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+          <div
+            className={`text-xs flex items-center gap-1 ${
+              notice?.type === 'error'
+                ? 'text-rose-600 dark:text-rose-400'
+                : 'text-emerald-600 dark:text-emerald-400'
+            }`}
+          >
             {notice && (
               <>
-                <Check className="w-3.5 h-3.5" />
-                {notice}
+                {notice.type === 'error' ? (
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <Check className="w-3.5 h-3.5 shrink-0" />
+                )}
+                {notice.text}
               </>
             )}
           </div>
