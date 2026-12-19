@@ -144,9 +144,18 @@ export interface RunSnapshot {
   nodes: DagNode[];
 }
 
+export interface RoutingConfig {
+  primary_orchestrator: string;
+  backup_orchestrators: string[];
+  default_qa: string;
+  default_synthesizer: string;
+  default_memory_curator: string;
+}
+
 export interface DashboardSnapshot {
   schema_version: number;
   generated_at: string;
+  routing?: RoutingConfig;
   summary: {
     total_runs: number;
     running: number;

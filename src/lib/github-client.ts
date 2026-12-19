@@ -7,6 +7,7 @@ import type {
   NewAgentPayload,
   QuotaLedgerEntry,
   ReleaseAssetItem,
+  RoutingConfig,
   TextFileResult,
 } from '../types/hub';
 import { base64ToUtf8, utf8ToBase64 } from './base64';
@@ -351,6 +352,31 @@ export class HubGitHubClient {
       nextContent: content,
       message: `docs(memory): 更新 ${projectSlug} 项目记忆 [pwa-action]`,
     }));
+  }
+
+  /**
+   * 8.5 动态热切换核心中枢与角色路由配置（带 [pwa-action]，409 自动重试 1 次）
+   */
+  async updateRoutingConfig(routing: RoutingConfig): Promise<void> {
+    await this.putFileWithRetry('registry/agents-registry.json', (raw) => {
+      const registry = raw
+        ? (JSON.parse(raw) as { schema_version: number; routing?: RoutingConfig; agents: AgentRecord[] })
+        : { schema_version: 1, agents: [] };
+      const cleanedBackups = Array.from(
+        new Set(routing.backup_orchestrators.filter((id) => id && id !== routing.primary_orchestrator)),
+      );
+      registry.routing = {
+        primary_orchestrator: routing.primary_orchestrator,
+        backup_orchestrators: cleanedBackups,
+        default_qa: routing.default_qa,
+        default_synthesizer: routing.default_synthesizer,
+        default_memory_curator: routing.default_memory_curator,
+      };
+      return {
+        nextContent: `${JSON.stringify(registry, null, 2)}\n`,
+        message: `chore(routing): 切换核心中枢为 ${routing.primary_orchestrator} [pwa-action]`,
+      };
+    });
   }
 
   /**

@@ -3,6 +3,13 @@ import type { DashboardSnapshot, ReleaseAssetItem } from '../types/hub';
 export const MOCK_SNAPSHOT: DashboardSnapshot = {
   schema_version: 1,
   generated_at: '2026-12-20T09:30:00Z',
+  routing: {
+    primary_orchestrator: 'gemini-1',
+    backup_orchestrators: ['gemini-2', 'muse-1', 'muse-2'],
+    default_qa: 'gemini-2',
+    default_synthesizer: 'gemini-2',
+    default_memory_curator: 'today-1',
+  },
   summary: {
     total_runs: 3,
     running: 1,

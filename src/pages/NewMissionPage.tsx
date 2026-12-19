@@ -4,6 +4,7 @@ import type { CreateMissionPayload, PriorityLevel, ProjectSummary, SizeTier } fr
 
 interface NewMissionPageProps {
   projects: ProjectSummary[];
+  primaryOrchestrator?: string;
   onSubmit: (payload: CreateMissionPayload) => Promise<{ issueNumber: number; runId: string }>;
   onCreated: (runId: string) => void;
 }
@@ -16,6 +17,7 @@ const TIER_INFO: Record<SizeTier, { label: string; desc: string }> = {
 
 export const NewMissionPage: React.FC<NewMissionPageProps> = ({
   projects,
+  primaryOrchestrator = 'gemini-1',
   onSubmit,
   onCreated,
 }) => {
@@ -75,7 +77,7 @@ export const NewMissionPage: React.FC<NewMissionPageProps> = ({
         webSlug: publishWeb ? webSlug.trim().toLowerCase() || undefined : undefined,
         forceApproval,
       });
-      setSuccessMsg(`任务 #${res.issueNumber}（批次 ${res.runId}）已投递给 Muse 主中枢，预计 15 分钟内完成拆解。`);
+      setSuccessMsg(`任务 #${res.issueNumber}（批次 ${res.runId}）已投递给当前主中枢 ${primaryOrchestrator}，预计 15 分钟内完成拆解。`);
       setTimeout(() => onCreated(res.runId), 600);
     } catch (err) {
       setError(err instanceof Error ? err.message : '任务投递失败，请重试。');
@@ -91,7 +93,7 @@ export const NewMissionPage: React.FC<NewMissionPageProps> = ({
           发起新任务
         </h1>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          只需用自然语言描述目标，Muse 主中枢将依据实时可用 Agent 名录自动拆解 DAG 并派单。
+          只需用自然语言描述目标，当前主中枢 <code className="font-mono text-sky-600 dark:text-sky-400">{primaryOrchestrator}</code> 将依据实时可用 Agent 名录自动拆解 DAG 并派单。
         </p>
       </div>
 

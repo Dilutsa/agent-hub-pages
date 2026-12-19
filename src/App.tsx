@@ -15,6 +15,7 @@ import type {
   ManualQuotaOverride,
   NewAgentPayload,
   ReleaseAssetItem,
+  RoutingConfig,
   RunSnapshot,
 } from './types/hub';
 import { clearHubConfig, loadHubConfig, saveHubConfig } from './lib/storage';
@@ -233,6 +234,18 @@ export const App: React.FC = () => {
         };
       }),
     }));
+    window.setTimeout(() => {
+      void refreshSnapshot(true);
+    }, 12000);
+  };
+
+  const handleUpdateRouting = async (nextRouting: RoutingConfig) => {
+    if (demoMode || !client) {
+      setSnapshot((prev) => ({ ...prev, routing: nextRouting }));
+      return;
+    }
+    await client.updateRoutingConfig(nextRouting);
+    setSnapshot((prev) => ({ ...prev, routing: nextRouting }));
     window.setTimeout(() => {
       void refreshSnapshot(true);
     }, 12000);
@@ -469,6 +482,7 @@ export const App: React.FC = () => {
           {route.page === 'new' && (
             <NewMissionPage
               projects={snapshot.projects}
+              primaryOrchestrator={snapshot.routing?.primary_orchestrator ?? 'gemini-1'}
               onSubmit={handleCreateMission}
               onCreated={(runId) => navigateHash(`/run/${encodeURIComponent(runId)}`)}
             />
@@ -525,8 +539,10 @@ export const App: React.FC = () => {
           {route.page === 'fleet' && (
             <FleetQuotaPage
               agents={snapshot.agents}
+              routing={snapshot.routing}
               onOverrideQuota={handleOverrideQuota}
               onRegisterAgent={handleRegisterAgent}
+              onUpdateRouting={handleUpdateRouting}
             />
           )}
         </main>

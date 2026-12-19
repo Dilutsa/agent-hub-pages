@@ -1,14 +1,37 @@
-import React, { useState } from 'react';
-import { Clock, Cpu, Inbox, Plus } from 'lucide-react';
-import type { AgentRecord, ManualQuotaOverride, NewAgentPayload, QuotaHealth } from '../types/hub';
+import React, { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, Clock, Cpu, Inbox, Plus, Route, Save, X } from 'lucide-react';
+import type {
+  AgentRecord,
+  ManualQuotaOverride,
+  NewAgentPayload,
+  QuotaHealth,
+  RoutingConfig,
+} from '../types/hub';
 import { AgentStatusChip, QuotaBadge } from '../components/StatusBadge';
 import { AgentOnboardModal } from '../components/AgentOnboardModal';
 
 interface FleetQuotaPageProps {
   agents: AgentRecord[];
+  routing?: RoutingConfig;
   onOverrideQuota: (agentId: string, level: ManualQuotaOverride) => Promise<void>;
   onRegisterAgent: (payload: NewAgentPayload) => Promise<void>;
+  onUpdateRouting: (routing: RoutingConfig) => Promise<void>;
 }
+
+const DEFAULT_ROUTING: RoutingConfig = {
+  primary_orchestrator: 'gemini-1',
+  backup_orchestrators: ['gemini-2', 'muse-1', 'muse-2'],
+  default_qa: 'gemini-2',
+  default_synthesizer: 'gemini-2',
+  default_memory_curator: 'today-1',
+};
+
+const HEALTH_TEXT: Record<QuotaHealth, string> = {
+  green: '充裕',
+  yellow: '偏紧',
+  red: '枯竭',
+  cooldown: '冷却中',
+};
 
 const OVERRIDE_OPTIONS: Array<{ label: string; value: ManualQuotaOverride; activeCls: string }> = [
   { label: '自动', value: null, activeCls: 'bg-slate-900 text-white dark:bg-sky-600' },
@@ -27,12 +50,70 @@ const RATING_LABELS: Array<{ key: keyof AgentRecord['ratings']; label: string }>
 
 export const FleetQuotaPage: React.FC<FleetQuotaPageProps> = ({
   agents,
+  routing,
   onOverrideQuota,
   onRegisterAgent,
+  onUpdateRouting,
 }) => {
   const [onboardOpen, setOnboardOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  const [routingDraft, setRoutingDraft] = useState<RoutingConfig>(routing ?? DEFAULT_ROUTING);
+  const [routingSaving, setRoutingSaving] = useState(false);
+
+  useEffect(() => {
+    if (routing) {
+      setRoutingDraft(routing);
+    }
+  }, [routing]);
+
+  const formatAgentOption = (agent: AgentRecord) => {
+    const h: QuotaHealth = agent.quota?.effective_health ?? agent.quota?.health ?? 'green';
+    return `${agent.id} · ${agent.display_name}（${HEALTH_TEXT[h]}）`;
+  };
+
+  const handleSaveRouting = async () => {
+    setRoutingSaving(true);
+    setFeedback(null);
+    const cleaned: RoutingConfig = {
+      ...routingDraft,
+      backup_orchestrators: routingDraft.backup_orchestrators.filter(
+        (id) => id !== routingDraft.primary_orchestrator,
+      ),
+    };
+    try {
+      await onUpdateRouting(cleaned);
+      setFeedback(`已热切换核心中枢为 ${cleaned.primary_orchestrator}（质检：${cleaned.default_qa}，合卷：${cleaned.default_synthesizer}），无需修改任何 Agent 定时 Prompt。`);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : '路由保存失败，请稍后重试。');
+    } finally {
+      setRoutingSaving(false);
+    }
+  };
+
+  const moveBackup = (idx: number, dir: -1 | 1) => {
+    setRoutingDraft((prev) => {
+      const list = [...prev.backup_orchestrators];
+      const target = idx + dir;
+      if (target < 0 || target >= list.length) return prev;
+      [list[idx], list[target]] = [list[target], list[idx]];
+      return { ...prev, backup_orchestrators: list };
+    });
+  };
+
+  const toggleBackupAgent = (agentId: string) => {
+    setRoutingDraft((prev) => {
+      if (agentId === prev.primary_orchestrator) return prev;
+      const exists = prev.backup_orchestrators.includes(agentId);
+      return {
+        ...prev,
+        backup_orchestrators: exists
+          ? prev.backup_orchestrators.filter((id) => id !== agentId)
+          : [...prev.backup_orchestrators, agentId],
+      };
+    });
+  };
 
   const handleOverride = async (agentId: string, level: ManualQuotaOverride, label: string) => {
     setBusyId(agentId);
@@ -74,6 +155,170 @@ export const FleetQuotaPage: React.FC<FleetQuotaPageProps> = ({
           {feedback}
         </div>
       )}
+
+      {/* 核心中枢与角色路由一键热切换卡片 */}
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-card space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-start gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 dark:bg-sky-950/70 text-sky-600 dark:text-sky-400 shrink-0">
+              <Route className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                核心中枢与角色路由
+              </h2>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                主中枢红灯/休眠时自动按热备顺位接管，且无需修改任何 Agent 定时 Prompt
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={routingSaving}
+            onClick={handleSaveRouting}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 dark:bg-sky-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-60 self-start sm:self-auto"
+          >
+            <Save className="w-3.5 h-3.5" />
+            {routingSaving ? '正在保存…' : '保存路由切换'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+              主中枢（规划 / Re-plan）
+            </label>
+            <select
+              value={routingDraft.primary_orchestrator}
+              onChange={(e) => {
+                const nextPrimary = e.target.value;
+                setRoutingDraft((prev) => ({
+                  ...prev,
+                  primary_orchestrator: nextPrimary,
+                  backup_orchestrators: prev.backup_orchestrators.filter((id) => id !== nextPrimary),
+                }));
+              }}
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 text-xs"
+            >
+              {agents.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {formatAgentOption(a)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+              默认质检官（QA）
+            </label>
+            <select
+              value={routingDraft.default_qa}
+              onChange={(e) => setRoutingDraft((prev) => ({ ...prev, default_qa: e.target.value }))}
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 text-xs"
+            >
+              {agents.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {formatAgentOption(a)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+              默认终审合卷官（Synthesizer）
+            </label>
+            <select
+              value={routingDraft.default_synthesizer}
+              onChange={(e) => setRoutingDraft((prev) => ({ ...prev, default_synthesizer: e.target.value }))}
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 text-xs"
+            >
+              {agents.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {formatAgentOption(a)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+              项目记忆沉淀官（Memory）
+            </label>
+            <select
+              value={routingDraft.default_memory_curator}
+              onChange={(e) => setRoutingDraft((prev) => ({ ...prev, default_memory_curator: e.target.value }))}
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 text-xs"
+            >
+              {agents.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {formatAgentOption(a)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+          <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+            热备中枢顺位（当前：{routingDraft.backup_orchestrators.join(' → ') || '未配置'}）
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {routingDraft.backup_orchestrators.map((id, idx) => (
+              <div
+                key={id}
+                className="inline-flex items-center gap-1 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/40 px-2 py-1 text-[11px] font-mono text-sky-800 dark:text-sky-200"
+              >
+                <span className="text-[10px] text-sky-500">#{idx + 1}</span>
+                <span>{id}</span>
+                <button
+                  type="button"
+                  disabled={idx === 0}
+                  onClick={() => moveBackup(idx, -1)}
+                  className="p-0.5 hover:text-sky-600 disabled:opacity-30"
+                  aria-label="上移顺位"
+                >
+                  <ArrowUp className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  disabled={idx === routingDraft.backup_orchestrators.length - 1}
+                  onClick={() => moveBackup(idx, 1)}
+                  className="p-0.5 hover:text-sky-600 disabled:opacity-30"
+                  aria-label="下移顺位"
+                >
+                  <ArrowDown className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleBackupAgent(id)}
+                  className="p-0.5 text-slate-400 hover:text-rose-500"
+                  aria-label="移出热备"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] text-slate-400">添加热备：</span>
+            {agents
+              .filter(
+                (a) =>
+                  a.id !== routingDraft.primary_orchestrator &&
+                  !routingDraft.backup_orchestrators.includes(a.id),
+              )
+              .map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => toggleBackupAgent(a.id)}
+                  className="rounded-md border border-dashed border-slate-300 dark:border-slate-700 px-2 py-0.5 font-mono text-[11px] text-slate-500 hover:border-sky-400 hover:text-sky-600"
+                >
+                  + {a.id}
+                </button>
+              ))}
+          </div>
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {agents.map((agent) => {
