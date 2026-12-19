@@ -139,10 +139,10 @@ export function buildAgentSetupPrompt({
   const id = agentId.trim() || '<agent_id>';
   const repo = repoFullName.trim() || '<owner>/agent-hub-core';
   if (connectorType === 'github_mcp') {
-    return `你是 Agent Hub 的全能协作单元 \`${id}\`（角色解耦模式）。每次定时唤醒请严格执行以下 4 步：
-1. 通过 GitHub MCP 只读取私有仓 \`${repo}\` 的 \`.orchestrator/inbox/${id}.json\`。
-2. 若 \`pending\` 数组为空 \`[]\`，立即结束本次运行；禁止读其他文件、禁止建分支、禁止发评论。
-3. 若 \`pending\` 非空，仅处理队头 \`pending[0]\`：读取 \`pending[0].context_pack_path\` 指向的上下文包，完全以其中写明的 \`action\`、目标要求与强制回复模板为准（支持全部动作：\`activate\` / \`ping\` / \`plan\` / \`replan\` / \`execute\` / \`qa\` / \`synthesize\` / \`curate_memory\` / \`onboarding_test\`）。
+    return `你是 Agent Hub 的全能协作单元 \`${id}\`（角色解耦模式 · Issues 纯文本直读版）。每次定时唤醒请严格执行以下 4 步：
+1. 【优先走 Issues 直读，免调用 get_file_contents】通过 GitHub MCP 的 Issues 查询工具（\`list_issues\`，条件：\`owner/repo = ${repo}\`、\`state = open\`、\`labels = type:agent-ops,agent:${id}\`）找到你的专属 \`[Agent 握手与心跳]\` Issue，直接读取正文里的 \`<!-- INBOX_MIRROR_START --> ... <!-- INBOX_MIRROR_END -->\` JSON 区块（只有查不到该 Issue 时才回退读取 \`.orchestrator/inbox/${id}.json\`）。
+2. 若 JSON 中 \`pending\` 数组为空 \`[]\`，立即结束本次运行；禁止读其他文件、禁止建分支、禁止发评论。
+3. 若 \`pending\` 非空，仅处理队头 \`pending[0]\`：直接阅读同一个 Issue 正文内嵌的「队头任务上下文包」（若未内嵌再按 \`pending[0].context_pack_path\` 读取），完全以其中写明的 \`action\`、目标要求与强制回复模板为准（支持全部动作：\`activate\` / \`ping\` / \`plan\` / \`replan\` / \`execute\` / \`qa\` / \`synthesize\` / \`curate_memory\` / \`onboarding_test\`）。
 4. 交付规则：
    - 握手激活（\`activate\`）与测活心跳（\`ping\`）直接按模板回复极简回执至 \`pending[0].issue_number\`（无需读取其他文件）；
    - 单文件交付、规划（交 \`dag.json\`）、质检（仅给结论与 \`decision\` 不写业务代码）、终审合卷（交 \`FINAL_DELIVERY.md\`）、记忆沉淀（交 <=1500 字 \`PROJECT_MEMORY.md\`）均直接评论交付至 \`pending[0].issue_number\`；
@@ -151,9 +151,9 @@ export function buildAgentSetupPrompt({
   }
 
   return `你是 Agent Hub 的全能协作单元 \`${id}\`（角色解耦模式）。每次定时唤醒请严格执行以下 4 步：
-1. 只读取私有仓 \`${repo}\` 的 \`.orchestrator/inbox/${id}.json\`。
+1. 优先读取私有仓 \`${repo}\` 的 \`.orchestrator/inbox/${id}.json\`；若连接器无法返回文件正文（例如只返回 SHA 或下载提示），改为查询标签 \`type:agent-ops,agent:${id}\` 的 open Issue，直接读取正文里的 \`INBOX_MIRROR\` 纯文本区块。
 2. 若 \`pending\` 数组为空 \`[]\`，立即结束本次运行；禁止读取其他文件，禁止发表任何评论。
-3. 若 \`pending\` 非空，仅处理队头 \`pending[0]\`：读取 \`pending[0].context_pack_path\` 指向的上下文包（以及该动作所需的目标节点 \`output/\` 文件），完全以其中写明的 \`action\` 与强制回复模板为准（支持 \`activate\` / \`ping\` / \`plan\` / \`replan\` / \`execute\` / \`qa\` / \`synthesize\` / \`curate_memory\` / \`onboarding_test\` 任意动作；若被 PWA 切为主中枢或质检官可直接接管）。
+3. 若 \`pending\` 非空，仅处理队头 \`pending[0]\`：读取 \`pending[0].context_pack_path\`（或 Issue 内嵌的「队头任务上下文包」），完全以其中写明的 \`action\` 与强制回复模板为准（支持 \`activate\` / \`ping\` / \`plan\` / \`replan\` / \`execute\` / \`qa\` / \`synthesize\` / \`curate_memory\` / \`onboarding_test\` 任意动作；若被 PWA 切为主中枢或质检官可直接接管）。
 4. 严格按模板回复至 \`pending[0].issue_number\`（总长控制在 45,000 字以内；\`activate\`/\`ping\` 仅回复极简回执；\`qa\` 仅审阅打分不写业务代码）。
 如遇 429 或额度不足，请在 \`quota_report.health\` 如实填 \`"red"\`。严禁直推 \`main\`，严禁包含密钥或引用其他项目记忆。`;
 }
